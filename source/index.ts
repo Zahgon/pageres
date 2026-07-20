@@ -250,17 +250,8 @@ export default class Pageres extends EventEmitter {
 	#_destination: Destination = '';
 
 	constructor(options: Options = {}) {
-		super();
-
-		// Prevent false-positive `MaxListenersExceededWarning` warnings
-		this.setMaxListeners(Number.POSITIVE_INFINITY);
-
-		this.#options = {...options};
-		this.#options.filename ??= '<%= url %>-<%= size %><%= crop %>';
-		this.#options.format ??= 'png';
-		this.#options.incrementalName ??= false;
-		this.#options.launchOptions ??= {};
-	}
+        throw new Error("STUB");
+    }
 
 	/**
 	Retrieve pages to screenshot.
@@ -288,22 +279,8 @@ export default class Pageres extends EventEmitter {
 	source(url: string, sizes: readonly string[], options?: Options): this;
 
 	source(url?: string, sizes?: readonly string[], options?: Options): this | Source[] {
-		if (url === undefined) {
-			return this.#_source;
-		}
-
-		if (!(typeof url === 'string' && url.length > 0)) {
-			throw new TypeError('URL required');
-		}
-
-		if (!(Array.isArray(sizes) && sizes.length > 0)) {
-			throw new TypeError('Sizes required');
-		}
-
-		this.#_source.push({url, sizes, options});
-
-		return this;
-	}
+        throw new Error("STUB");
+    }
 
 	/**
 	Capture a screenshot of rendered HTML.
@@ -321,20 +298,8 @@ export default class Pageres extends EventEmitter {
 	```
 	*/
 	sourceHtml(html: string, sizes: readonly string[], options?: Options): this {
-		if (!(typeof html === 'string' && html.length > 0)) {
-			throw new TypeError('HTML required');
-		}
-
-		if (!(Array.isArray(sizes) && sizes.length > 0)) {
-			throw new TypeError('Sizes required');
-		}
-
-		// Add the HTML source with inputType set to 'html'
-		const optionsWithHtmlType = {...options, inputType: 'html' as const};
-		this.#_source.push({url: html, sizes, options: optionsWithHtmlType});
-
-		return this;
-	}
+        throw new Error("STUB");
+    }
 
 	/**
 	Get the destination directory.
@@ -356,18 +321,8 @@ export default class Pageres extends EventEmitter {
 	destination(directory: Destination): this;
 
 	destination(directory?: Destination): this | Destination {
-		if (directory === undefined) {
-			return this.#_destination;
-		}
-
-		if (!(typeof directory === 'string' && directory.length > 0)) {
-			throw new TypeError('Directory required');
-		}
-
-		this.#_destination = directory;
-
-		return this;
-	}
+        throw new Error("STUB");
+    }
 
 	/**
 	Run pageres.
@@ -385,46 +340,8 @@ export default class Pageres extends EventEmitter {
 	```
 	*/
 	async run(): Promise<Screenshot[]> {
-		await Promise.all(this.source().map(async (source: Source): Promise<void> => {
-			const options = {
-				...this.#options,
-				...source.options,
-			};
-
-			const sizes = arrayUniq(source.sizes.filter(size => /^\d{2,4}x\d{2,4}$/i.test(size)));
-			const invalidSizes = arrayDiffer(source.sizes, sizes);
-
-			if (invalidSizes.length > 0) {
-				throw new Error(`Invalid size specifications: ${invalidSizes.join(', ')}. Only direct size specifications like '1024x768' are supported.`);
-			}
-
-			this.#urls.push(source.url);
-
-			const screenshots = await pMap(
-				sizes,
-				async (size: string): Promise<Screenshot> => {
-					this.#sizes.push(size);
-					return this.#create(source.url, size, options);
-				},
-				{concurrency: cpuCount * 2},
-			);
-			this.#items.push(...screenshots);
-
-			return undefined;
-		}));
-
-		this.#stats.urls = arrayUniq(this.#urls).length;
-		this.#stats.sizes = arrayUniq(this.#sizes).length;
-		this.#stats.screenshots = this.#items.length;
-
-		if (!this.destination()) {
-			return this.#items;
-		}
-
-		await this.#save(this.#items);
-
-		return this.#items;
-	}
+        throw new Error("STUB");
+    }
 
 	/**
 	Print a success message to the console.
@@ -444,92 +361,14 @@ export default class Pageres extends EventEmitter {
 	```
 	*/
 	successMessage(): void {
-		const {screenshots, sizes, urls} = this.#stats;
-		const words = {
-			screenshots: plur('screenshot', screenshots),
-			sizes: plur('size', sizes),
-			urls: plur('url', urls),
-		};
-
-		console.log(`\n${logSymbols.success} Generated ${screenshots} ${words.screenshots} from ${urls} ${words.urls} and ${sizes} ${words.sizes}`);
-	}
+        throw new Error("STUB");
+    }
 
 	async #save(screenshots: Screenshot[]): Promise<void> {
-		await Promise.all(screenshots.map(async screenshot => {
-			await makeDirectory(this.destination());
-			const destination = path.join(this.destination(), screenshot.filename);
-			await fsPromises.writeFile(destination, screenshot);
-		}));
-	}
+        throw new Error("STUB");
+    }
 
 	async #create(url: string, size: string, options: InternalOptions): Promise<Screenshot> {
-		let basename: string;
-		let hash = '';
-
-		// Handle HTML input differently from URLs
-		if (options.inputType === 'html') {
-			basename = 'html';
-		} else {
-			basename = fs.existsSync(url) ? path.basename(url) : url;
-
-			hash = new URL(url, pathToFileURL(process.cwd())).hash ?? '';
-			// Strip empty hash fragments: `#` `#/` `#!/`
-			if (/^#!?\/?$/.test(hash)) {
-				hash = '';
-			}
-		}
-
-		const [width, height] = size.split('x');
-
-		const filenameTemplate = _.template(`${options.filename!}.${options.format!}`);
-
-		const now = Date.now();
-		let filename = filenameTemplate({
-			crop: options.crop ? '-cropped' : '',
-			date: formatDate(now, 'yyyy-MM-dd'),
-			time: formatDate(now, 'HH-mm-ss'),
-			size,
-			width,
-			height,
-			url: options.inputType === 'html' ? `${filenamify(basename)}${filenamify(hash)}` : `${filenamifyUrl(basename)}${filenamify(hash)}`,
-		});
-
-		if (options.incrementalName) {
-			filename = await unusedFilename(filename);
-		}
-
-		const finalOptions: Writable<CaptureWebsiteOptions> = {
-			inputType: options.inputType,
-			width: Number(width),
-			height: Number(height),
-			delay: options.delay,
-			timeout: options.timeout,
-			fullPage: !options.crop,
-			styles: options.css ? [options.css] : undefined,
-			defaultBackground: !options.transparent,
-			scripts: options.script ? [options.script] : undefined,
-			cookies: options.cookies as any, // TODO: Support string cookies in capture-website
-			element: options.selector,
-			hideElements: options.hide,
-			clickElement: options.clickElement,
-			scaleFactor: options.scale ?? 1,
-			type: options.format === 'jpg' ? 'jpeg' : 'png',
-			userAgent: options.userAgent,
-			headers: options.headers,
-			darkMode: options.darkMode,
-			launchOptions: options.launchOptions,
-			beforeScreenshot: options.beforeScreenshot,
-		};
-
-		if (options.username && options.password) {
-			finalOptions.authentication = {
-				username: options.username,
-				password: options.password,
-			};
-		}
-
-		const screenshot = new Uint8Array(await captureWebsite.buffer(url, finalOptions)) as Screenshot;
-		screenshot.filename = filename;
-		return screenshot;
-	}
+        throw new Error("STUB");
+    }
 }
