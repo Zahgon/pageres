@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.psd binary
 *.ai binary
+
+spec.pdf.bz2 -text
